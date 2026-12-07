@@ -107,6 +107,7 @@ const L=D.likertRows,m=D.meta,F=D.F;
 const byQ=q=>L.find(r=>r.q===q);
 const sumN=(a,k)=>a.slice(0,k).reduce((s,x)=>s+x.n,0);
 const cat=(f,k)=>f.cats.find(x=>x.key===k);
+const pc=(f,k)=>f1(cat(f,k).pct)+"%";
 const vars=["--l1","--l2","--l3","--l4"];
 const TITLE="震災学習・キャリア教育 事前・事後アンケートの整理";
 const slides=[];
@@ -116,16 +117,16 @@ const dumb=rows=>`<div class="db">`+rows.map(r=>{const lo=Math.min(r.a,r.b),hi=M
   return `<div>${esc(r.label)}</div><div class="trk"><div class="ln" style="left:${lo}%;width:${hi-lo}%"></div><div class="dot pre" style="left:${r.a}%"></div><div class="dot post" style="left:${r.b}%"></div></div><div class="val">${f1(r.b)}%<em>事前 ${f1(r.a)}%</em></div>`;}).join("")+
   `</div><div class="axis"><div></div><div><span>0%</span><span>50%</span><span>100%</span></div><div></div></div>`;
 const hbar=(cats)=>{const mx=Math.max(...cats.map(c=>c.n));return `<div class="hb">`+cats.map(c=>
-  `<div>${esc(c.name)}</div><div class="tr"><div class="fill" style="width:${c.n/mx*100}%"></div></div><div class="n">${c.n}件 ${f1(c.pct)}%</div>`).join("")+`</div>`;};
+  `<div>${esc(c.name)}</div><div class="tr"><div class="fill" style="width:${c.n/mx*100}%"></div></div><div class="n">${f1(c.pct)}%</div>`).join("")+`</div>`;};
 const quotes=(f,per,maxLen)=>`<div class="quotes">`+f.cats.filter(c=>c.reps.length).map(c=>{
   const qs=c.reps.filter(t=>t.length<=maxLen).slice(0,per);
   return qs.length?`<div class="qg"><h4>${esc(c.name)}</h4>${qs.map(t=>`<p>「${esc(t)}」</p>`).join("")}</div>`:"";}).join("")+`</div>`;
-const stack=(a)=>`<div class="stack100">`+a.filter(x=>x.n).map((x,k)=>`<div style="width:${x.pct}%;background:var(${vars[k]})">${x.pct>=8?f1(x.pct)+"%":""}</div>`).join("")+`</div><div class="legend">`+a.map((x,k)=>`<span><i class="sq" style="background:var(${vars[k]})"></i>${esc(x.label)}　${x.n}人</span>`).join("")+`</div>`;
+const stack=(a)=>`<div class="stack100">`+a.filter(x=>x.n).map((x,k)=>`<div style="width:${x.pct}%;background:var(${vars[k]})">${x.pct>=8?f1(x.pct)+"%":""}</div>`).join("")+`</div><div class="legend">`+a.map((x,k)=>`<span><i class="sq" style="background:var(${vars[k]})"></i>${esc(x.label)}　${f1(x.pct)}%</span>`).join("")+`</div>`;
 
 // 1 表紙
 slides.push({cls:"cover",raw:`<p class="k">実践報告資料　5年 総合的な学習の時間「震災学習・キャリア教育」</p>
 <h1>震災を知り、地域を支える仕事への理解が深まった<small>— 事前・事後アンケートの整理 —</small></h1>
-<div class="m">対象　5年 学年全体<br>事前　${esc(m.preRange)}（${m.preN}人）　／　事後　${esc(m.postRange)}（${m.postN}人）</div>`});
+<div class="m">対象　5年 学年全体<br>事前　${esc(m.preRange)}　／　事後　${esc(m.postRange)}</div>`});
 
 // 2 概要
 S("調査の概要","",`<div class="ov">
@@ -144,14 +145,14 @@ S("要点：知識も思いも高まり、9割が「考えが変わった」",""
 <div class="key hl"><b>${f1(q4.pre.pos)}<small>%</small> → ${f1(q4.post.pos)}<small>%</small></b><span>地域を支える仕事を「知っている」<br>問4　伸びが最も大きい</span></div>
 <div class="key"><b>${f1(q2.pre.pos)}<small>%</small> → ${f1(q2.post.pos)}<small>%</small></b><span>福島県が受けた影響を「知っている」<br>問2</span></div>
 <div class="key"><b>${f1(q6.pre.pos)}<small>%</small> → ${f1(q6.post.pos)}<small>%</small></b><span>将来、地域や社会の役に立ちたい<br>問6</span></div>
-<div class="key"><b>${f1(u10/m.postN*100)}<small>%</small></b><span>学習前の疑問が「わかった」<br>（事後 問10、${u10}人）</span></div>
-<div class="key"><b>${f1(u12/m.postN*100)}<small>%</small></b><span>考えや気持ちが「変わった」<br>（事後 問12、${u12}人）</span></div>
+<div class="key"><b>${f1(u10/m.postN*100)}<small>%</small></b><span>学習前の疑問が「わかった」<br>（事後 問10）</span></div>
+<div class="key"><b>${f1(u12/m.postN*100)}<small>%</small></b><span>考えや気持ちが「変わった」<br>（事後 問12）</span></div>
 <div class="key"><b>${f1(q8.pre.pos)}<small>%</small> → ${f1(q8.post.pos)}<small>%</small></b><span>学校のみんなに「伝えたい」<br>問8　横ばい</span></div>
 </div>`);
 
 // 4 問1〜8
 S("知識も思いも高まった。「自分が伝えたい」だけは横ばい","問1〜8で、肯定的な回答（「よく知っている」「少し知っている」、または「とても思う」「思う」）を選んだ人の割合",
- `<div class="legend"><span><i style="background:var(--pre)"></i>事前（${m.preN}人）</span><span><i style="background:var(--post)"></i>事後（${m.postN}人）</span></div>`+
+ `<div class="legend"><span><i style="background:var(--pre)"></i>事前</span><span><i style="background:var(--post)"></i>事後</span></div>`+
  dumb(L.map(r=>({label:`${r.q}　${r.label}`,a:r.pre.pos,b:r.post.pos}))));
 
 // 5 内訳
@@ -165,15 +166,15 @@ S("事後は、最も否定的な回答がほぼなくなった","問1〜8の4�
 S("知りたかったのは「被害」、心に残ったのも「被害」","問9（複数選択）。事前は「知りたいこと」、事後は「特に心に残ったこと」として選ばれた割合。聞き方が異なるため、関心の向きの目安として見る",
  `<div class="legend"><span><i style="background:var(--pre)"></i>事前 知りたい</span><span><i style="background:var(--post)"></i>事後 心に残った</span></div>`+
  dumb(D.q9Rows.map(r=>({label:r.label,a:r.prePct,b:r.postPct})))+
- `<p class="lead" style="margin-top:14px;font-size:15px">「復興を支えた仕事」「地域を支える人々」を心に残ったと答えた割合は2割台。事後の自由入力：${esc(D.q9Other.postFree.join("、"))}</p>`);
+ `<p class="lead" style="margin-top:14px;font-size:15px">「復興を支えた仕事」「地域を支える人々」を心に残ったと答えた割合は2割台。事後の自由入力：${esc(D.q9Other.postFree.map(t=>t.replace(/（\d+人）/,"")).join("、"))}</p>`);
 
 // 7 事前の疑問
 const P=F.pre10;
-S("事前の疑問は「どれくらい」「どこが一番」",`事前 問10「特に知りたいことや疑問」${P.total}件をテーマ別に分類（1件1テーマ）`,
+S("事前の疑問は「どれくらい」「どこが一番」",`事前 問10「特に知りたいことや疑問」をテーマ別に分類（1つの記述を1テーマに分類、割合は回答者に対する割合）`,
  `<div class="two"><div>${hbar(P.cats)}</div>${quotes(P,1,40)}</div>`);
 
 // 8 事後 問10・12
-S("9割が「疑問がわかった」「考えが変わった」","事後アンケート（"+m.postN+"人）",
+S("9割が「疑問がわかった」「考えが変わった」","事後アンケート",
  `<h3>問10　学習の前に知りたかったことや疑問は、わかりましたか</h3>${stack(D.q10)}
   <h3 style="margin-top:40px">問12　学習の前と比べて、自分の考えや気持ちは変わりましたか</h3>${stack(D.q12)}`);
 
@@ -184,7 +185,7 @@ const post=[
   ["post14","一番伝えたいこと：被害の事実と、支える人や仕事","被害の事実と「復興・協力・支える仕事」が同数で最も多い。風評や食の安全の発信も",2,30],
   ["post15","これからできること：助け合う・伝える・備える","人や地域の役に立つ、伝える・発信する、災害への備えがほぼ同じ割合で並ぶ",2,34],
 ];
-post.forEach(([k,h,lead,per,len])=>{const f=F[k];S(h,`事後 ${f.title.replace("事後 ","")}（${f.total}件）　${lead}`,`<div class="two"><div>${hbar(f.cats)}</div>${quotes(f,per,len)}</div>`);});
+post.forEach(([k,h,lead,per,len])=>{const f=F[k];S(h,`事後 ${f.title.replace("事後 ","")}　${lead}`,`<div class="two"><div>${hbar(f.cats)}</div>${quotes(f,per,len)}</div>`);});
 
 // 13 疑問から学びへ
 S("事前の疑問から、事後の学びへ","事前 問10（知りたいこと）と事後 問11（わかったこと）を同じテーマでそろえ、それぞれを挙げた人の割合を比べた",
@@ -195,10 +196,10 @@ S("事前の疑問から、事後の学びへ","事前 問10（知りたいこ�
 // 14〜15 考察
 const disc=[
   ["知識の面では、全ての設問で肯定的な回答が増えた",`特に「地域を支える仕事を知っている」（問4）は${f1(q4.pre.pos)}%から${f1(q4.post.pos)}%へと最も大きく伸びた。事後は問1〜7で最も否定的な選択肢を選んだ人がいなくなった。`],
-  ["意識の面でも高まりが見られる",`「地域や社会のために働くことは大切」（問5）は事後${f1(q5.post.pos)}%、「将来、地域や社会の役に立ちたい」（問6）は${f1(q6.pre.pos)}%から${f1(q6.post.pos)}%。問15でも「人や地域の役に立つ・助け合う」が${cat(F.post15,"3").n}件と最も多い。`],
-  ["疑問は「量・程度」から、「実感・共感」へ",`事前の疑問は被害の規模や程度に向いていた。事後の問13では「思っていたより被害が大きかった」が${cat(F.post13,"1").n}件で、映像資料をきっかけに挙げる児童が複数いた。体験した人の気持ちへの共感や、支え合いの大切さへの気付きも見られる。`],
-  ["支える仕事と人は、「伝えたいこと」として定着しつつある",`問9で「復興を支えた仕事」「地域を支える人々」を心に残ったと答えた割合は2割台にとどまる。一方、問14で「復興・協力・支える仕事」を伝えたいとする記述は${cat(F.post14,"4").n}件で、被害の事実（${cat(F.post14,"1").n}件）と並んで最も多い。`],
-  ["課題：「伝える大切さ」と「自分が伝えたい」の差",`問7は事後${f1(q7.post.pos)}%だが、問8は事前・事後とも${f1(q8.post.pos)}%。問15では「伝える・発信する」が${cat(F.post15,"2").n}件あり、「福島は安全だと他の県の人に伝える」など具体的な姿も見られる。伝える相手・場・方法を具体的に設定する活動が今後の課題。`],
+  ["意識の面でも高まりが見られる",`「地域や社会のために働くことは大切」（問5）は事後${f1(q5.post.pos)}%、「将来、地域や社会の役に立ちたい」（問6）は${f1(q6.pre.pos)}%から${f1(q6.post.pos)}%。問15でも「人や地域の役に立つ・助け合う」が${pc(F.post15,"3")}と最も多い。`],
+  ["疑問は「量・程度」から、「実感・共感」へ",`事前の疑問は被害の規模や程度に向いていた。事後の問13では「思っていたより被害が大きかった」が${pc(F.post13,"1")}で、映像資料をきっかけに挙げる児童が複数いた。体験した人の気持ちへの共感や、支え合いの大切さへの気付きも見られる。`],
+  ["支える仕事と人は、「伝えたいこと」として定着しつつある",`問9で「復興を支えた仕事」「地域を支える人々」を心に残ったと答えた割合は2割台にとどまる。一方、問14で「復興・協力・支える仕事」を伝えたいとする記述の割合は${pc(F.post14,"4")}で、被害の事実（${pc(F.post14,"1")}）と並んで最も多い。`],
+  ["課題：「伝える大切さ」と「自分が伝えたい」の差",`問7は事後${f1(q7.post.pos)}%だが、問8は事前・事後とも${f1(q8.post.pos)}%。問15では「伝える・発信する」が${pc(F.post15,"2")}あり、「福島は安全だと他の県の人に伝える」など具体的な姿も見られる。伝える相手・場・方法を具体的に設定する活動が今後の課題。`],
   ["原子力災害・放射線への関心が広がった",`事前に疑問として挙げた割合（${f1(D.bridge[1].prePct)}%）に比べ、事後にわかったこととして挙げた割合（${f1(D.bridge[1].postPct)}%）が高い。風評被害やお米の安全性など、自分たちの地域に引き寄せた受け止めも見られた。`],
 ];
 const dl=a=>`<ul class="disc">${a.map(([h,t])=>`<li><b>${h}</b>${t}</li>`).join("")}</ul>`;
@@ -207,11 +208,11 @@ S("考察（2）　支える仕事と人、伝えること","",dl(disc.slice(3))
 
 // 16 集計と分類について
 S("集計と分類について","",`<ul class="note">
-<li>割合は各回の回答者数（事前${m.preN}人、事後${m.postN}人）に対する割合。無記名のため、同じ児童の事前・事後の変化は追えない。</li>
+<li>事前と事後で回答者の数が異なるため、全て割合（各回の回答者に対する割合）で示した。無記名のため、同じ児童の事前・事後の変化は追えない。</li>
 <li>「肯定的な回答」は4段階の上位2つ。平均点は4段階を4・3・2・1点として計算した（Excelの資料に掲載）。</li>
-<li>自由記述は1件を、最も中心的な内容で1つのテーマに分類した。</li>
+<li>自由記述は1つの記述を、最も中心的な内容で1つのテーマに分類した。</li>
 <li>引用した記述は誤字を直し、意味が通じにくいものは趣旨を変えずに書き直した。原文はExcelの資料に保存している。</li>
-<li>学習内容と関係のない回答は「その他」として件数にのみ含め、記述例には載せていない。</li>
+<li>学習内容と関係のない回答は「その他」として割合の計算には含め、記述例には載せていない。</li>
 </ul>`);
 
 const N=slides.length;
