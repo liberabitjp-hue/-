@@ -179,3 +179,7 @@ const tpl = fs.readFileSync(path.join(__dirname, "template.html"), "utf8");
 const json = JSON.stringify(DATA).replace(/</g, "\\u003c");
 fs.writeFileSync(path.join(__dirname, "報告ページ.html"), tpl.replace("/*DATA*/null", json));
 console.log("OK", meta, bridge);
+
+// ---- スライド（HTML）
+const stpl = fs.readFileSync(path.join(__dirname, "slides-template.html"), "utf8");
+fs.writeFileSync(path.join(__dirname, "スライド.html"), stpl.replace("/*DATA*/null", json));
