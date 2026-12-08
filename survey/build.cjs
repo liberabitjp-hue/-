@@ -1,17 +1,17 @@
-// 使い方: node survey/build.cjs <事前.xlsx> <事後.xlsx>
+// 使い方: node survey/build.cjs <事前.xlsx> <事後.xlsx> [事後の追加回答.xlsx ...]
 // 出力: survey/震災学習アンケート整理.xlsx, survey/報告ページ.html（template.html にデータを埋め込む）
 const fs = require("fs");
 const path = require("path");
 const X = require(path.join(__dirname, "../app/node_modules/xlsx"));
 const C = require("./分類データ.cjs");
 
-const [preFile, postFile] = process.argv.slice(2);
+const [preFile, ...postFiles] = process.argv.slice(2); // 事後は追加回答のファイルを続けて渡せる
 const load = (f) => {
   const wb = X.readFile(f);
   return X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" })
     .slice(1).filter((r) => r.some((v) => v !== ""));
 };
-const pre = load(preFile), post = load(postFile);
+const pre = load(preFile), post = postFiles.flatMap(load);
 const pct = (a, n) => Math.round((a / n) * 1000) / 10;
 const date = (v) => X.SSF.format("yyyy/m/d", v);
 const range = (d) => { const t = d.map((r) => r[0]).sort((a, b) => a - b); return `${date(t[0])}〜${date(t[t.length - 1])}`; };
