@@ -1,12 +1,18 @@
 # -*- coding: utf-8 -*-
-"""月ごとの配置スクリプトが組んだ初期案を output-template.xlsm の各月シートへ書き込む。
+"""月ごとの配置スクリプトが組んだ初期案を、元のブックの各月シートへ書き込む。
 
-    python3 tools/write-plan.py 出力先.xlsm tools/october-plan.py:10月 tools/november-plan.py:11月
+    python3 tools/write-plan.py [--base 元のブック.xlsm] 出力先.xlsm tools/january-plan.py:１月
+
+--base を省くと app/test-fixtures/output-template.xlsm（書式の落ちたひな型）を元にする。
+利用者の完成版（書式つきの原本、例「R8月案５年２組.xlsm」）を受け取ったら、それを --base に渡し、
+新しい月のシートだけを書き込む（利用者が手直しした前の月を上書きしないため）。
+書き込むセルは、元のセルの書式番号（s属性）を引き継ぐ。値を消すセルも書式は残す。
 
 シートXMLを直接書き換えるため、セル書式・数式・他シート・VBAマクロは一切変更しない
 （SheetJSでの書き出しはセル書式を落とすため使わない）。予定表シートも変更しない。
 進度は t="str" の文字列として書き込む（Excelが日付へ誤変換しないようにするため）。
-下校時刻は配置スクリプトの DISMISSAL を、右側の別表のAL列「下校時刻」へ時刻の数値で書き込む。
+下校時刻は配置スクリプトの DISMISSAL を、右側の別表のAL列「下校時刻」へ文字列 "15:45" の形で書き込む
+（利用者指示: 小数にならず、表示どおり1回でコピー＆貼り付けできる形。時刻の数値・時刻書式は使わない）。
 """
 import importlib.util
 import os
@@ -19,7 +25,7 @@ SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'tes
 SUBJECT_COLS = ['E', 'G', 'I', 'K', 'M', 'O']
 PROGRESS_COLS = ['F', 'H', 'J', 'L', 'N', 'P']
 NOTE_COL = 'Q'
-DISMISSAL_COL = 'AL'     # 右側の別表「下校時刻」。9月までと同じく時刻の数値（1日=1）で入れる
+DISMISSAL_COL = 'AL'     # 右側の別表「下校時刻」。文字列 "15:45"（半角コロン）で入れる（利用者指示）
 MANAGED = set(SUBJECT_COLS + PROGRESS_COLS + [NOTE_COL, DISMISSAL_COL])
 COL_ORDER = ['E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', DISMISSAL_COL]
 
@@ -46,49 +52,22 @@ def esc(s):
     return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 
 
-TIME_STYLE = None   # 時刻書式（h:mm）の cellXfs 番号。main() で決める
+def cell_xml(col, row, value, style=None):
+    s = ' s="%s"' % style if style else ''
+    if value in (None, ''):
+        return '<c r="%s%d"%s/>' % (col, row, s)
+    return '<c r="%s%d"%s t="str"><v>%s</v></c>' % (col, row, s, esc(value))
 
 
-def ensure_time_style(styles_xml):
-    """styles.xml に h:mm 書式の cellXfs が無ければ追加し、(新しいXML, 番号) を返す。
-
-    サンプルのブックは書式が落ちていて cellXfs が1つしか無いため、時刻の数値が
-    小数で表示されてしまう。既存の書式には手を付けず、末尾に1つ足すだけにする。
-    """
-    fmt = re.search(r'<numFmt numFmtId="(\d+)" formatCode="h:mm[^"]*"/>', styles_xml)
-    if fmt:
-        fmt_id = fmt.group(1)
-    else:
-        fmt_id = '177'
-        if '<numFmts' in styles_xml:
-            styles_xml = re.sub(r'<numFmts count="(\d+)">',
-                                lambda m: '<numFmts count="%d">' % (int(m.group(1)) + 1),
-                                styles_xml, 1)
-            styles_xml = styles_xml.replace(
-                '</numFmts>', '<numFmt numFmtId="177" formatCode="h:mm"/></numFmts>', 1)
-        else:
-            styles_xml = styles_xml.replace(
-                '<fonts', '<numFmts count="1"><numFmt numFmtId="177" formatCode="h:mm"/></numFmts><fonts', 1)
-    block = re.search(r'<cellXfs count="(\d+)">(.*?)</cellXfs>', styles_xml, re.S)
-    xfs = re.findall(r'<xf\b[^>]*?(?:/>|>.*?</xf>)', block.group(2), re.S)
-    for i, xf in enumerate(xfs):
-        if 'numFmtId="%s"' % fmt_id in xf:
-            return styles_xml, i
-    new_xf = '<xf numFmtId="%s" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' % fmt_id
-    new_block = '<cellXfs count="%d">%s%s</cellXfs>' % (len(xfs) + 1, block.group(2), new_xf)
-    return styles_xml[:block.start()] + new_block + styles_xml[block.end():], len(xfs)
+def style_of(cell):
+    m = re.match(r'<c\b[^>]*?\bs="(\d+)"', cell)
+    return m.group(1) if m else None
 
 
-def cell_xml(col, row, value):
-    if isinstance(value, float):
-        style = ' s="%d"' % TIME_STYLE if TIME_STYLE else ''
-        return '<c r="%s%d"%s><v>%r</v></c>' % (col, row, style, value)
-    return '<c r="%s%d" t="str"><v>%s</v></c>' % (col, row, esc(value))
-
-
-def time_value(hhmm):
-    h, m = hhmm.split(':')
-    return (int(h) * 60 + int(m)) / 1440.0
+def time_text(hhmm):
+    """'9:5' や '15：45' も '9:05' / '15:45'（半角コロン・分は2桁）の文字列にそろえる。"""
+    h, m = re.split('[:：]', hhmm.strip())
+    return '%d:%02d' % (int(h), int(m))
 
 
 def col_of(cell):
@@ -114,7 +93,14 @@ def rewrite_row(row_xml, row_no, values):
         open_tag, body, close_tag = m.group(1), m.group(2), m.group(3)
     cells = re.findall(r'<c\b[^>]*?(?:/>|>.*?</c>)', body, re.S)
     kept = [c for c in cells if col_of(c) not in MANAGED]
-    new = [cell_xml(c, row_no, values[c]) for c in COL_ORDER if values.get(c) not in (None, '')]
+    old = {col_of(c): c for c in cells if col_of(c) in MANAGED}
+    new = []
+    for c in COL_ORDER:
+        style = style_of(old[c]) if c in old else None
+        if values.get(c) not in (None, ''):
+            new.append(cell_xml(c, row_no, values[c], style))
+        elif c in old and style:                 # 値は消し、罫線・塗りなどの書式は残す
+            new.append(cell_xml(c, row_no, '', style))
     allc = sorted(kept + new, key=lambda c: col_num(col_of(c)))
     return open_tag + ''.join(allc) + close_tag
 
@@ -140,7 +126,7 @@ def build_values(plan_mod):
             rows[sub_row][NOTE_COL] = plan_mod.NOTES[day]
         dismissal = getattr(plan_mod, 'DISMISSAL', {}).get(day)
         if dismissal:
-            rows[sub_row][DISMISSAL_COL] = time_value(dismissal)
+            rows[sub_row][DISMISSAL_COL] = time_text(dismissal)
     missing = sorted(set(periods) - set(getattr(plan_mod, 'DISMISSAL', {})))
     if hasattr(plan_mod, 'DISMISSAL') and missing:
         raise SystemExit('下校時刻が無い授業日があります: %s' % missing)
@@ -182,15 +168,11 @@ def write_sheet(xml, rows):
     return xml, touched
 
 
-def main(dest, specs):
-    global TIME_STYLE
-    with zipfile.ZipFile(SRC) as zin:
+def main(dest, specs, src=SRC):
+    with zipfile.ZipFile(src) as zin:
         names = zin.namelist()
         blobs = {n: zin.read(n) for n in names}
         infos = {n: zin.getinfo(n) for n in names}
-
-    styles, TIME_STYLE = ensure_time_style(blobs['xl/styles.xml'].decode('utf-8'))
-    blobs['xl/styles.xml'] = styles.encode('utf-8')
 
     for spec in specs:
         script, sheet_name = spec.rsplit(':', 1)
@@ -209,6 +191,12 @@ def main(dest, specs):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 3:
+    args = sys.argv[1:]
+    base = SRC
+    if args[:1] == ['--base']:
+        if len(args) < 2:
+            raise SystemExit(__doc__)
+        base, args = args[1], args[2:]
+    if len(args) < 2:
         raise SystemExit(__doc__)
-    main(sys.argv[1], sys.argv[2:])
+    main(args[0], args[1:], base)
