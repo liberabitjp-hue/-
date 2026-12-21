@@ -1,7 +1,12 @@
 # -*- coding: utf-8 -*-
-"""月ごとの配置スクリプトが組んだ初期案を output-template.xlsm の各月シートへ書き込む。
+"""月ごとの配置スクリプトが組んだ初期案を、元のブックの各月シートへ書き込む。
 
-    python3 tools/write-plan.py 出力先.xlsm tools/october-plan.py:10月 tools/november-plan.py:11月
+    python3 tools/write-plan.py [--base 元のブック.xlsm] 出力先.xlsm tools/january-plan.py:１月
+
+--base を省くと app/test-fixtures/output-template.xlsm（書式の落ちたひな型）を元にする。
+利用者の完成版（書式つきの原本、例「R8月案５年２組.xlsm」）を受け取ったら、それを --base に渡し、
+新しい月のシートだけを書き込む（利用者が手直しした前の月を上書きしないため）。
+書き込むセルは、元のセルの書式番号（s属性）を引き継ぐ。値を消すセルも書式は残す。
 
 シートXMLを直接書き換えるため、セル書式・数式・他シート・VBAマクロは一切変更しない
 （SheetJSでの書き出しはセル書式を落とすため使わない）。予定表シートも変更しない。
@@ -47,8 +52,16 @@ def esc(s):
     return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 
 
-def cell_xml(col, row, value):
-    return '<c r="%s%d" t="str"><v>%s</v></c>' % (col, row, esc(value))
+def cell_xml(col, row, value, style=None):
+    s = ' s="%s"' % style if style else ''
+    if value in (None, ''):
+        return '<c r="%s%d"%s/>' % (col, row, s)
+    return '<c r="%s%d"%s t="str"><v>%s</v></c>' % (col, row, s, esc(value))
+
+
+def style_of(cell):
+    m = re.match(r'<c\b[^>]*?\bs="(\d+)"', cell)
+    return m.group(1) if m else None
 
 
 def time_text(hhmm):
@@ -80,7 +93,14 @@ def rewrite_row(row_xml, row_no, values):
         open_tag, body, close_tag = m.group(1), m.group(2), m.group(3)
     cells = re.findall(r'<c\b[^>]*?(?:/>|>.*?</c>)', body, re.S)
     kept = [c for c in cells if col_of(c) not in MANAGED]
-    new = [cell_xml(c, row_no, values[c]) for c in COL_ORDER if values.get(c) not in (None, '')]
+    old = {col_of(c): c for c in cells if col_of(c) in MANAGED}
+    new = []
+    for c in COL_ORDER:
+        style = style_of(old[c]) if c in old else None
+        if values.get(c) not in (None, ''):
+            new.append(cell_xml(c, row_no, values[c], style))
+        elif c in old and style:                 # 値は消し、罫線・塗りなどの書式は残す
+            new.append(cell_xml(c, row_no, '', style))
     allc = sorted(kept + new, key=lambda c: col_num(col_of(c)))
     return open_tag + ''.join(allc) + close_tag
 
@@ -148,8 +168,8 @@ def write_sheet(xml, rows):
     return xml, touched
 
 
-def main(dest, specs):
-    with zipfile.ZipFile(SRC) as zin:
+def main(dest, specs, src=SRC):
+    with zipfile.ZipFile(src) as zin:
         names = zin.namelist()
         blobs = {n: zin.read(n) for n in names}
         infos = {n: zin.getinfo(n) for n in names}
@@ -171,6 +191,12 @@ def main(dest, specs):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 3:
+    args = sys.argv[1:]
+    base = SRC
+    if args[:1] == ['--base']:
+        if len(args) < 2:
+            raise SystemExit(__doc__)
+        base, args = args[1], args[2:]
+    if len(args) < 2:
         raise SystemExit(__doc__)
-    main(sys.argv[1], sys.argv[2:])
+    main(args[0], args[1:], base)
